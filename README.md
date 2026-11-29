@@ -3,6 +3,10 @@
 Public source of truth for the DCC MCP repositories maintained under
 `grandakun-dcc`.
 
+The current catalog covers Maya, ZBrush, Substance 3D Painter, Marmoset
+Toolbag, and Photoshop. Photoshop MCP is maintained as the public fork
+`grandakun-dcc/dcc-mcp-photoshop`.
+
 ## Codex skills
 
 Reusable public agent guidance is maintained separately in

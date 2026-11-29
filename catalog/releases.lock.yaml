@@ -30,3 +30,7 @@ releases:
   dcc_marmoset:
     version: 0.1.0
     commit: 45d25dc722542a9799d1eb2d0ae5b0935ad5aa80
+
+  dcc_photoshop:
+    version: 0.1.45
+    commit: 920614a071099b0713896728c4eade9699557f29

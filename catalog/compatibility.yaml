@@ -36,3 +36,8 @@ compatibility:
   dcc_marmoset:
     server_version: 0.1.0
     dcc_versions: ["5.0.7"]
+
+  dcc_photoshop:
+    server_version: 0.1.45
+    dcc_versions: ["25.11"]
+    python_versions: ["3.11"]
