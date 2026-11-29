@@ -19,7 +19,7 @@ this catalog:
 ```powershell
 python "$env:USERPROFILE\.codex\skills\.system\skill-installer\scripts\install-skill-from-github.py" `
   --repo grandakun-dcc/dcc-codex-skills `
-  --ref v1.0.0 `
+  --ref v1.0.2 `
   --path skills/dcc-mcp-connections
 ```
 
