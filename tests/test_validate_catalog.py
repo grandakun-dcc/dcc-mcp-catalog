@@ -1,5 +1,6 @@
 import subprocess
 from copy import deepcopy
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -9,6 +10,7 @@ from validate_catalog import (
     _run_git_check,
     combined_tool_count,
     inspect_installed_extensions,
+    load_catalog,
     validate_catalog,
 )
 
@@ -104,6 +106,22 @@ def test_valid_catalog_has_no_errors(
 ):
     assert validate_catalog(valid_catalog, valid_compatibility, valid_releases) == []
     assert combined_tool_count(valid_catalog, "dcc_maya") == 72
+
+
+def test_repository_catalog_includes_photoshop():
+    root = Path(__file__).resolve().parents[1]
+    data = load_catalog(root / "catalog" / "servers.yaml")
+    compatibility = load_catalog(root / "catalog" / "compatibility.yaml")
+    releases = load_catalog(root / "catalog" / "releases.lock.yaml")
+
+    assert validate_catalog(data, compatibility, releases) == []
+    server = next(item for item in data["servers"] if item["id"] == "dcc_photoshop")
+    assert server["repository"] == "grandakun-dcc/dcc-mcp-photoshop"
+    assert server["version"] == "0.1.45"
+    assert server["tools"] == 55
+    assert releases["releases"]["dcc_photoshop"]["commit"] == (
+        "920614a071099b0713896728c4eade9699557f29"
+    )
 
 
 def test_duplicate_ids_are_rejected(valid_catalog):

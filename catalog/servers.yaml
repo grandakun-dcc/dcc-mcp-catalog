@@ -42,6 +42,16 @@ servers:
     version: 0.1.0
     transport: stdio
 
+  - id: dcc_photoshop
+    display_name: Photoshop MCP
+    repository: grandakun-dcc/dcc-mcp-photoshop
+    visibility: public
+    kind: fork
+    upstream: dcc-mcp/dcc-mcp-photoshop
+    version: 0.1.45
+    transport: stdio
+    tools: 55
+
 extensions:
   - id: maya_xiaota
     extension_id: xiaota
