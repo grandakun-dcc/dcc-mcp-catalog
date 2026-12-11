@@ -66,6 +66,24 @@ pwsh -File scripts/doctor.ps1 `
   -Python <maya-mcp-python.exe>
 ```
 
+For a Windows Codex client, configure the installed Python with UTF-8 output:
+
+```toml
+[mcp_servers.dcc_maya]
+command = 'C:\path\to\maya-runtime\Scripts\python.exe'
+args = ["-m", "maya_mcp.server"]
+
+[mcp_servers.dcc_maya.env]
+PYTHONUTF8 = "1"
+PYTHONIOENCODING = "utf-8"
+```
+
+Replace the Python path with the runtime used for installation. If Maya MCP
+is already configured under another name, merge the environment values into
+that entry instead of adding a second server. These settings prevent legacy
+Windows code pages from producing startup output that fails UTF-8 decoding
+and closes MCP initialization. Reload the MCP client after applying them.
+
 Both scripts derive the workspace root from the parent directory of
 `dcc-mcp-catalog`, so the complete workspace can be renamed or moved without
 editing configuration. Pass `-WorkspaceRoot` only when managing a different
