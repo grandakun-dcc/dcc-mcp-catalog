@@ -47,8 +47,18 @@ python -m pytest -q
 python scripts/validate_catalog.py
 ```
 
-`catalog/releases.lock.yaml` records only combinations that have been verified.
-Do not point production configuration at an unpinned branch.
+Use `main` for active development. The [release lock](catalog/releases.lock.yaml)
+pins a snapshot of all nine source repositories on their respective `main`
+branches. Bootstrap checks out those exact commits for repeatable installs.
+Future upstream merges do not silently change an existing deployment.
+
+The current snapshot includes Blender 2.7.0, ZBrush 0.2.0 and the current
+Painter installer and Maya adapters. Verification covered repository tests,
+the installed Maya extensions, an isolated Blender add-on installation and
+a simulated ZBrush host. The DCC versions in the compatibility file reflect
+prior host coverage. Run read-only checks in the target DCCs before production
+use. To restore the previous source set with the new port plan, use
+[the port-only snapshot](https://github.com/grandakun-dcc/dcc-mcp-catalog/tree/e9230aa1a8f4f2b3fdbac8b050c7b8b7e7b1cdae).
 
 ## Upstream updates
 
@@ -101,11 +111,14 @@ install the locked checkout into a dedicated environment:
 ```powershell
 uv venv .venv-blender
 uv pip install --python .venv-blender/Scripts/python.exe ./mcp-for-blender
-.\.venv-blender\Scripts\mcp-for-blender.exe setup
+.\.venv-blender\Scripts\mcp-for-blender.exe install-addon
 ```
 
-Register the installed `mcp-for-blender` executable once as a stdio server.
-Before using it alongside ZBrush, match both the host and the port below.
+The command copies the bundled add-on without changing client settings.
+Select an explicit `--addons-dir` if several Blender versions are installed.
+Enable MCP for Blender in the target application and start its listener.
+Register the installed `mcp-for-blender` executable once as a stdio server
+and match its host and port to the scene.
 
 ## Blender and ZBrush
 

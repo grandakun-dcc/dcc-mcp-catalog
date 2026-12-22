@@ -116,12 +116,12 @@ def test_blender_fork_is_in_bootstrap_with_verified_revision():
     assert validate_catalog(data, compatibility, releases) == []
     server = next(s for s in data["servers"] if s["id"] == "dcc_blender")
     assert server["upstream"] == "ahujasid/mcp-for-blender"
-    assert server["version"] == "2.3.1"
+    assert server["version"] == "2.7.0"
     assert server["transport"] == "stdio"
     assert (
         "grandakun-dcc/mcp-for-blender",
         "mcp-for-blender",
-        "2662ce0e91931717545834bc3e6574a80bb3933c",
+        "5ea1919d23dc34a5d06ca920d7d9874c365f704f",
     ) in _repository_rows(data, releases)
 
 

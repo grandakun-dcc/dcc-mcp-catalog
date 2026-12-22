@@ -1,5 +1,7 @@
 schema_version: 1
 
+# DCC versions record prior host coverage. The current main snapshot was
+# checked with repository tests and package checks, without live DCC sessions.
 compatibility:
   dcc_maya:
     server_version: 0.6.1
@@ -45,6 +47,6 @@ compatibility:
     node_versions: [">=18"]
 
   dcc_blender:
-    server_version: 2.3.1
+    server_version: 2.7.0
     dcc_versions: ["4.2.21"]
     python_versions: [">=3.10"]

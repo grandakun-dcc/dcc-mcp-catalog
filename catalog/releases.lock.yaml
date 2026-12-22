@@ -3,11 +3,11 @@ schema_version: 1
 releases:
   dcc_maya:
     version: 0.6.1
-    commit: 2d79f2c035731b5e7a439c9cf78db2833f78ab77
+    commit: e6a627d77e9e44da55848907ad607a107f5ff54b
 
   maya_xiaota:
     adapter_version: 5.1.0
-    commit: 120bf61e5acb68537573404520829bd02de06f9b
+    commit: 93a9c1c93c35c2d7ee613276207808a63f42b3d8
 
   maya_hairpin:
     adapter_version: 3.2.0
@@ -25,16 +25,16 @@ releases:
 
   dcc_substance_painter:
     version: 1.0.0
-    commit: 7a52ce51ba60ac310644adc8c5dcd9e43debe84d
+    commit: 98b9b285427dbc0c7e7f4311dcb8f2967ad1b544
 
   dcc_marmoset:
     version: 0.1.0
-    commit: 45d25dc722542a9799d1eb2d0ae5b0935ad5aa80
+    commit: e9edaba2a4d4aa3e7b86315f077dfebabd0dee1e
 
   dcc_photoshop:
     version: 1.0.0
     commit: e31e3b60a2bd45429c2a1a5bb4fd2911a82699b5
 
   dcc_blender:
-    version: 2.3.1
-    commit: 2662ce0e91931717545834bc3e6574a80bb3933c
+    version: 2.7.0
+    commit: 5ea1919d23dc34a5d06ca920d7d9874c365f704f

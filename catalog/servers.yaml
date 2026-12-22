@@ -58,7 +58,7 @@ servers:
     visibility: public
     kind: fork
     upstream: ahujasid/mcp-for-blender
-    version: 2.3.1
+    version: 2.7.0
     transport: stdio
 
 extensions:
