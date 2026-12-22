@@ -20,8 +20,8 @@ releases:
     commit: 1292d8a0d63fbd76e3d50d0093cbba93b7406fbd
 
   dcc_zbrush:
-    version: 0.1.0
-    commit: 9fbe5c60802885e63b115974aae45f76e175a64e
+    version: 0.1.1
+    commit: 800c30e4cb077db7e76aa77983f9a5b15c63b4a1
 
   dcc_substance_painter:
     version: 1.0.0

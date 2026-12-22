@@ -22,7 +22,7 @@ this catalog:
 ```powershell
 python "$env:USERPROFILE\.codex\skills\.system\skill-installer\scripts\install-skill-from-github.py" `
   --repo grandakun-dcc/dcc-codex-skills `
-  --ref v1.0.3 `
+  --ref v1.0.4 `
   --path skills/dcc-mcp-connections
 ```
 
@@ -100,67 +100,49 @@ Before using it alongside ZBrush, match both the host and the port below.
 
 ## Blender and ZBrush
 
-The stdio servers connect to separate local TCP bridges. The pinned versions
-both default to port 9876. Keep standalone defaults and existing verified
-custom configurations. For a fresh dual installation use these settings.
+For a standalone install, keep the upstream loopback port `9876`. For
+both DCCs on one machine, reserve `9876` for ZBrush and use a separate
+port for Blender.
 
 | Application | DCC listener | MCP client configuration |
 | --- | --- | --- |
 | ZBrush | `127.0.0.1:9876` | `zbrush-mcp serve` with default bridge settings |
-| Blender | `127.0.0.2:9876` | `mcp-for-blender --host 127.0.0.2 --port 9876` |
+| Blender | `127.0.0.1:9877` | `mcp-for-blender --host 127.0.0.1 --port 9877` |
 
-From the catalog root, run the preflight **before starting either DCC**.
-Bootstrap prints a JSON `BRIDGE_PLAN`. Its optional check runs before any
-checkout. Dry runs only preview the plan. Neither command edits a client.
+The [ZBrush 0.1.1 server](https://github.com/grandakun-dcc/zbrush-mcp/tree/v0.1.1)
+fixes expiry of queued calls and keeps the existing plug-in. Reinstall the
+server from the locked checkout and reload the MCP client to apply the patch.
+A timeout cannot undo a command already running in ZBrush.
+
+From the catalog root, check availability before launching either DCC.
+A running application also counts as occupied. The checks release their
+sockets immediately and do not edit client or application settings.
 
 ```powershell
 python scripts/bridge_endpoints.py --check
-# Or combine the check with workspace installation
+# Or run the check before workspace installation
 pwsh -File scripts/bootstrap.ps1 -CheckBridgePorts
 ```
 
-Use `--app blender` or `--app zbrush` with the Python command for a single
-application. Checks release their sockets immediately. A running DCC will
-also report occupied. Inspect the owner before continuing. On Windows the
-check also rejects IPv4 and IPv6 wildcard listeners. Never expose a bridge
-on all interfaces or terminate another process to free a port.
+Bootstrap prints the JSON `BRIDGE_PLAN` for both DCCs. Dry runs only
+preview the plan. For one application use `--app blender` or `--app zbrush`
+with the Python command. If the Blender port is occupied, check the owner,
+choose a free port explicitly with `--blender-port <port>` and apply the
+same value to the scene and the MCP client. Do not terminate another
+process, expose a bridge on all interfaces or change the add-on source.
 
-After add-on setup, set **Bind Address** in the Blender add-on preferences
-to `127.0.0.2`, keep **Allow Remote Connections** off and check the scene's
-MCP panel port is `9876`. Save preferences and restart the listener.
-Alternatively, with Blender closed, launch the intended Blender version
-once using the following command. Replace `blender` with its path as needed.
-
-```powershell
-blender --disable-autoexec --python-exit-code 1 --python scripts/configure_blender.py -- --apply-dual-loopback
-```
-
-This opt-in helper checks the Blender endpoint again, backs up
-`userpref.blend` beside it as `userpref.blend.before-dual-loopback`, and
-saves preferences with the new bind address. It refuses to overwrite a
-backup, a custom address, remote settings or a different scene port.
-It leaves project files and upstream source untouched. A saved scene may
-select a different port on startup. Check the active socket after loading it.
-
-Update the existing client entry with the plan's Blender `args`, check for
-stale host or port overrides on both sides and reload the client. For
-ZBrush match `ZBRUSH_BRIDGE_HOST` and `ZBRUSH_BRIDGE_PORT` to the plug-in's
-`DCC_MCP_ZBRUSH_SOCKET_HOST` and `DCC_MCP_ZBRUSH_SOCKET_PORT`.
-
-1. Confirm the listening addresses and owning processes, for example with
-   `Get-NetTCPConnection -State Listen -LocalPort 9876` on Windows.
-2. Check Blender with `get_addon_status` and `get_scene_info`. Verify the
-   protocol version and expected scene.
-3. Check `zbrush_session` for the expected PID and endpoint, then confirm
-   the document with `zbrush_scene`. Stop on any identity mismatch.
-
-If the second address is unavailable, choose a free port explicitly with
-`python scripts/bridge_endpoints.py --check --blender-port <port>`.
-Apply that plan manually to the Blender bind address, scene port and client.
-No automatic port hopping occurs. To undo the dual setup, close Blender,
-restore the previous bind address or the saved preferences and original
-client arguments, then reload. Restoring the entire backup discards later
-preference changes. Keep the two DCCs separate if their endpoints coincide.
+1. In the Blender add-on preferences set **Bind Address** to `127.0.0.1`
+   and leave remote connections disabled. In the scene's MCP panel set
+   **Port** to `9877` or your chosen free port. Save preferences and
+   restart the listener. A saved scene can override its port.
+2. Match the existing Blender stdio entry to the plan's `args`. For ZBrush
+   match `ZBRUSH_BRIDGE_HOST` and `ZBRUSH_BRIDGE_PORT` to the plug-in's
+   `DCC_MCP_ZBRUSH_SOCKET_HOST` and `DCC_MCP_ZBRUSH_SOCKET_PORT`. Reload
+   the client. Existing installations require manual changes to both sides.
+3. Verify the listener owners, then check `get_addon_status` and
+   `get_scene_info` against the expected Blender scene. Verify the PID
+   and endpoint via `zbrush_session` and the model via `zbrush_scene`.
+   Stop on any identity mismatch.
 
 ## Maya extension workspace
 

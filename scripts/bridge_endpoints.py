@@ -10,17 +10,21 @@ from contextlib import ExitStack
 from pathlib import Path
 
 LOCAL = "127.0.0.1"
-BLENDER_DUAL = "127.0.0.2"
 DEFAULT_PORT = 9876
+BLENDER_DUAL_PORT = 9877
 
 
-def plan(app="both", blender_port=DEFAULT_PORT):
+def plan(app="both", blender_port=None):
     if app not in ("both", "blender", "zbrush"):
         raise ValueError("Unknown DCC")
+    if app == "zbrush" and blender_port is not None:
+        raise ValueError("A Blender port requires Blender")
+    if blender_port is None:
+        blender_port = BLENDER_DUAL_PORT if app == "both" else DEFAULT_PORT
     if not 1024 <= blender_port <= 65535:
         raise ValueError("Blender requires a port from 1024 through 65535")
-    if app == "zbrush" and blender_port != DEFAULT_PORT:
-        raise ValueError("A Blender port requires Blender")
+    if app == "both" and blender_port == DEFAULT_PORT:
+        raise ValueError("Port 9876 is reserved for ZBrush when both are installed")
     result = {}
     if app != "blender":
         result["zbrush"] = {
@@ -28,10 +32,9 @@ def plan(app="both", blender_port=DEFAULT_PORT):
             "env": {"ZBRUSH_BRIDGE_HOST": LOCAL, "ZBRUSH_BRIDGE_PORT": str(DEFAULT_PORT)},
         }
     if app != "zbrush":
-        host = BLENDER_DUAL if app == "both" and blender_port == DEFAULT_PORT else LOCAL
         result["blender"] = {
-            "host": host, "port": blender_port,
-            "args": ["--host", host, "--port", str(blender_port)],
+            "host": LOCAL, "port": blender_port,
+            "args": ["--host", LOCAL, "--port", str(blender_port)],
         }
     return result
 
@@ -85,7 +88,7 @@ def check_available(endpoints):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--app", choices=("both", "blender", "zbrush"), default="both")
-    parser.add_argument("--blender-port", type=int, default=DEFAULT_PORT,
+    parser.add_argument("--blender-port", type=int,
                         help="Explicit fallback on 127.0.0.1, also set it in the scene")
     parser.add_argument("--check", action="store_true",
                         help="Test simultaneous binds before starting the selected DCCs")

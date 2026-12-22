@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import subprocess
 from pathlib import Path
 
@@ -30,8 +31,11 @@ def test_bootstrap_dry_run_lists_all_new_maya_repositories(tmp_path):
     assert "grandakun/HairPinMaya" not in result.stdout
     assert "grandakun/OpenAIGenMaya" not in result.stdout
     assert "CHECKOUT" in result.stdout
-    assert 'BRIDGE_PLAN\t' in result.stdout
-    assert '"127.0.0.2"' in result.stdout
+    line = next(row for row in result.stdout.splitlines() if row.startswith("BRIDGE_PLAN\t"))
+    plan = json.loads(line.split("\t", 1)[1])
+    assert plan["zbrush"]["port"] == 9876
+    assert plan["blender"]["port"] == 9877
+    assert plan["zbrush"]["host"] == plan["blender"]["host"] == "127.0.0.1"
 
 
 def test_bootstrap_defaults_to_catalog_parent_directory():
