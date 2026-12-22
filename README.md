@@ -22,7 +22,7 @@ this catalog:
 ```powershell
 python "$env:USERPROFILE\.codex\skills\.system\skill-installer\scripts\install-skill-from-github.py" `
   --repo grandakun-dcc/dcc-codex-skills `
-  --ref v1.0.2 `
+  --ref v1.0.3 `
   --path skills/dcc-mcp-connections
 ```
 
@@ -95,9 +95,72 @@ uv pip install --python .venv-blender/Scripts/python.exe ./mcp-for-blender
 .\.venv-blender\Scripts\mcp-for-blender.exe setup
 ```
 
-Register the installed `mcp-for-blender` executable as a stdio server.
-Match the client `--port` to the Blender add-on. Verify with
-`get_addon_status` and `get_scene_info`.
+Register the installed `mcp-for-blender` executable once as a stdio server.
+Before using it alongside ZBrush, match both the host and the port below.
+
+## Blender and ZBrush
+
+The stdio servers connect to separate local TCP bridges. The pinned versions
+both default to port 9876. Keep standalone defaults and existing verified
+custom configurations. For a fresh dual installation use these settings.
+
+| Application | DCC listener | MCP client configuration |
+| --- | --- | --- |
+| ZBrush | `127.0.0.1:9876` | `zbrush-mcp serve` with default bridge settings |
+| Blender | `127.0.0.2:9876` | `mcp-for-blender --host 127.0.0.2 --port 9876` |
+
+From the catalog root, run the preflight **before starting either DCC**.
+Bootstrap prints a JSON `BRIDGE_PLAN`. Its optional check runs before any
+checkout. Dry runs only preview the plan. Neither command edits a client.
+
+```powershell
+python scripts/bridge_endpoints.py --check
+# Or combine the check with workspace installation
+pwsh -File scripts/bootstrap.ps1 -CheckBridgePorts
+```
+
+Use `--app blender` or `--app zbrush` with the Python command for a single
+application. Checks release their sockets immediately. A running DCC will
+also report occupied. Inspect the owner before continuing. On Windows the
+check also rejects IPv4 and IPv6 wildcard listeners. Never expose a bridge
+on all interfaces or terminate another process to free a port.
+
+After add-on setup, set **Bind Address** in the Blender add-on preferences
+to `127.0.0.2`, keep **Allow Remote Connections** off and check the scene's
+MCP panel port is `9876`. Save preferences and restart the listener.
+Alternatively, with Blender closed, launch the intended Blender version
+once using the following command. Replace `blender` with its path as needed.
+
+```powershell
+blender --disable-autoexec --python-exit-code 1 --python scripts/configure_blender.py -- --apply-dual-loopback
+```
+
+This opt-in helper checks the Blender endpoint again, backs up
+`userpref.blend` beside it as `userpref.blend.before-dual-loopback`, and
+saves preferences with the new bind address. It refuses to overwrite a
+backup, a custom address, remote settings or a different scene port.
+It leaves project files and upstream source untouched. A saved scene may
+select a different port on startup. Check the active socket after loading it.
+
+Update the existing client entry with the plan's Blender `args`, check for
+stale host or port overrides on both sides and reload the client. For
+ZBrush match `ZBRUSH_BRIDGE_HOST` and `ZBRUSH_BRIDGE_PORT` to the plug-in's
+`DCC_MCP_ZBRUSH_SOCKET_HOST` and `DCC_MCP_ZBRUSH_SOCKET_PORT`.
+
+1. Confirm the listening addresses and owning processes, for example with
+   `Get-NetTCPConnection -State Listen -LocalPort 9876` on Windows.
+2. Check Blender with `get_addon_status` and `get_scene_info`. Verify the
+   protocol version and expected scene.
+3. Check `zbrush_session` for the expected PID and endpoint, then confirm
+   the document with `zbrush_scene`. Stop on any identity mismatch.
+
+If the second address is unavailable, choose a free port explicitly with
+`python scripts/bridge_endpoints.py --check --blender-port <port>`.
+Apply that plan manually to the Blender bind address, scene port and client.
+No automatic port hopping occurs. To undo the dual setup, close Blender,
+restore the previous bind address or the saved preferences and original
+client arguments, then reload. Restoring the entire backup discards later
+preference changes. Keep the two DCCs separate if their endpoints coincide.
 
 ## Maya extension workspace
 

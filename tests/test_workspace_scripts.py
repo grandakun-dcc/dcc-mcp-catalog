@@ -30,6 +30,8 @@ def test_bootstrap_dry_run_lists_all_new_maya_repositories(tmp_path):
     assert "grandakun/HairPinMaya" not in result.stdout
     assert "grandakun/OpenAIGenMaya" not in result.stdout
     assert "CHECKOUT" in result.stdout
+    assert 'BRIDGE_PLAN\t' in result.stdout
+    assert '"127.0.0.2"' in result.stdout
 
 
 def test_bootstrap_defaults_to_catalog_parent_directory():

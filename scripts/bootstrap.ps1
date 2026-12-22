@@ -2,7 +2,8 @@ param(
     [string]$WorkspaceRoot,
     [string]$Python = "python",
     [switch]$InstallExtensions,
-    [switch]$DryRun
+    [switch]$DryRun,
+    [switch]$CheckBridgePorts
 )
 
 $ErrorActionPreference = "Stop"
@@ -35,6 +36,13 @@ $rows = & $Python $validator $servers --compatibility $compatibility --releases 
 if ($LASTEXITCODE -ne 0) {
     throw "Catalog validation failed"
 }
+
+# Source-only workspaces may already have running DCCs. Only bind on request.
+$planArgs = @()
+if ($CheckBridgePorts -and -not $DryRun) { $planArgs += "--check" }
+$bridgePlan = & $Python (Join-Path $PSScriptRoot "bridge_endpoints.py") @planArgs
+if ($LASTEXITCODE -ne 0) { throw "DCC bridge preflight failed" }
+Write-Output "BRIDGE_PLAN`t$bridgePlan"
 
 foreach ($row in $rows) {
     $parts = $row -split "`t", 3
