@@ -44,10 +44,29 @@ Do not point production configuration at an unpinned branch.
 ## Upstream updates
 
 The Maya, Substance Painter, Marmoset and Blender forks check their GitHub
-parents daily at 19:37 UTC. Each fork runs its own **Sync upstream into main**
-workflow. It merges changes into the fork only. A conflict or rejected merge
-fails the run for manual review. No pull request or push goes to the parent.
-Use the Actions tab to run the check manually or inspect failures.
+parents daily at 19:37 UTC. In the fork, open **Actions → Sync upstream into main
+→ Run workflow** and select the `main` branch. Nothing is sent to the parent.
+
+| Mode | Behavior |
+| --- | --- |
+| `check` (manual default) | Build and test a candidate without publishing. |
+| `sync` (scheduled default) | Skip if current. Otherwise test and publish only a clean merge. |
+| `rollback` | Enter the full SHA of the current automated merge in `expected`. Verify the backup and restore the previous tree in a new commit. |
+| `resume` | Enter the full SHA of the current rollback in `expected`. Retest the reverted tree with the latest upstream changes before publishing. |
+
+Merge conflicts, changes to workflow files, and failed tests stop automatic
+publication. Inspect the run logs, resolve conflicts in the fork, and rerun
+`check`. Tests run without write access. The publisher recreates the tested
+tree on a separate runner and atomically pushes a recovery branch
+(`sync-backups/<run-id>-<attempt>`) and the merge commit. A concurrent change
+to main blocks publication. Verify the remote refs before retrying any failed
+post-push check.
+
+Rollback is operator-triggered. Copy the 40-character fork main SHA from
+GitHub. It must still be the automated merge itself. If there are later
+commits, review a manual revert instead. Scheduled sync pauses while a
+rollback commit is at the tip. Resume before making other changes if you
+want to reapply that update. Keep backup branches while rollback is needed.
 
 Treat fork main branches as integration branches. Test a candidate with its
 DCC before updating the release lock. Syncing a fork does not change the
