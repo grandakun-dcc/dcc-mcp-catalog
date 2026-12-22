@@ -5,31 +5,53 @@ import pytest
 import bridge_endpoints as bridges
 
 
-def test_dual_install_uses_separate_ports_on_localhost():
+def test_dual_install_uses_the_same_defaults_as_individual_installs():
     pair = bridges.plan()
+    assert pair == {**bridges.plan("zbrush"), **bridges.plan("blender")}
     assert pair["blender"] == {
-        "host": "127.0.0.1", "port": 9877,
-        "args": ["--host", "127.0.0.1", "--port", "9877"],
+        "host": "127.0.0.1", "port": 9876,
+        "args": ["--host", "127.0.0.1", "--port", "9876"],
     }
-    assert pair["zbrush"] == bridges.plan("zbrush")["zbrush"]
+    assert pair["zbrush"]["host"] == "127.0.0.1"
+    assert pair["zbrush"]["port"] == 9877
     assert pair["zbrush"]["env"] == {
-        "ZBRUSH_BRIDGE_HOST": "127.0.0.1", "ZBRUSH_BRIDGE_PORT": "9876"
+        "ZBRUSH_BRIDGE_HOST": "127.0.0.1", "ZBRUSH_BRIDGE_PORT": "9877"
     }
-    assert bridges.plan("blender")["blender"]["args"] == [
-        "--host", "127.0.0.1", "--port", "9876"
-    ]
+    assert pair["zbrush"]["plugin_env"] == {
+        "DCC_MCP_ZBRUSH_SOCKET_HOST": "127.0.0.1", "DCC_MCP_ZBRUSH_SOCKET_PORT": "9877"
+    }
 
 
-def test_explicit_port_cannot_overlap_zbrush():
-    with pytest.raises(ValueError, match="reserved"):
-        bridges.plan(blender_port=9876)
-    assert bridges.plan("blender", 9876)["blender"]["port"] == 9876
-    pair = bridges.plan(blender_port=20001)
-    assert pair["blender"]["args"] == ["--host", "127.0.0.1", "--port", "20001"]
+def test_explicit_zbrush_port_keeps_blender_and_updates_both_zbrush_processes():
+    pair = bridges.plan(zbrush_port=20001)
+    assert pair["blender"] == bridges.plan()["blender"]
+    assert pair["zbrush"]["port"] == 20001
+    assert pair["zbrush"]["env"]["ZBRUSH_BRIDGE_PORT"] == "20001"
+    assert pair["zbrush"]["plugin_env"]["DCC_MCP_ZBRUSH_SOCKET_PORT"] == "20001"
+
+
+def test_explicit_ports_support_existing_custom_installations():
+    pair = bridges.plan(blender_port=9877, zbrush_port=9876)
+    assert pair["blender"]["args"] == ["--host", "127.0.0.1", "--port", "9877"]
     assert pair["zbrush"]["port"] == 9876
-    for port in (0, 1023, 65536):
+
+
+@pytest.mark.parametrize("kwargs", [
+    {"zbrush_port": 9876}, {"blender_port": 9877},
+    {"blender_port": 20123, "zbrush_port": 20123},
+    {"app": "blender", "zbrush_port": 9877},
+    {"app": "zbrush", "blender_port": 9876},
+])
+def test_reject_conflicts_and_wrong_app(kwargs):
+    with pytest.raises(ValueError):
+        bridges.plan(**kwargs)
+
+
+@pytest.mark.parametrize("port", [0, 1023, 65536])
+def test_reject_invalid_ports(port):
+    for key in ("zbrush_port", "blender_port"):
         with pytest.raises(ValueError):
-            bridges.plan(blender_port=port)
+            bridges.plan(**{key: port})
 
 
 @pytest.mark.parametrize("owner", ["127.0.0.1", "0.0.0.0"])

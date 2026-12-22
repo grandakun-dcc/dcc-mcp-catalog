@@ -25,9 +25,9 @@ compatibility:
     base_server: dcc_maya
 
   dcc_zbrush:
-    # Host coverage comes from 0.1.0. The deadline patch was tested with
-    # the unchanged bridge and a simulated host dispatch.
-    server_version: 0.1.1
+    # Host coverage comes from 0.1.0. The 0.2.0 port change was verified
+    # using the packaged server, bundled TCP bridge and simulated host calls.
+    server_version: 0.2.0
     dcc_versions: ["2027"]
     bridge_version: 0.2.34
 

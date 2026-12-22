@@ -10,26 +10,35 @@ from contextlib import ExitStack
 from pathlib import Path
 
 LOCAL = "127.0.0.1"
-DEFAULT_PORT = 9876
-BLENDER_DUAL_PORT = 9877
+BLENDER_PORT = 9876
+ZBRUSH_PORT = 9877
 
 
-def plan(app="both", blender_port=None):
+def plan(app="both", blender_port=None, zbrush_port=None):
     if app not in ("both", "blender", "zbrush"):
         raise ValueError("Unknown DCC")
     if app == "zbrush" and blender_port is not None:
         raise ValueError("A Blender port requires Blender")
+    if app == "blender" and zbrush_port is not None:
+        raise ValueError("A ZBrush port requires ZBrush")
     if blender_port is None:
-        blender_port = BLENDER_DUAL_PORT if app == "both" else DEFAULT_PORT
-    if not 1024 <= blender_port <= 65535:
-        raise ValueError("Blender requires a port from 1024 through 65535")
-    if app == "both" and blender_port == DEFAULT_PORT:
-        raise ValueError("Port 9876 is reserved for ZBrush when both are installed")
+        blender_port = BLENDER_PORT
+    if zbrush_port is None:
+        zbrush_port = ZBRUSH_PORT
+    for name, port in (("Blender", blender_port), ("ZBrush", zbrush_port)):
+        if not 1024 <= port <= 65535:
+            raise ValueError(f"{name} requires a port from 1024 through 65535")
+    if app == "both" and blender_port == zbrush_port:
+        raise ValueError("Blender and ZBrush require distinct ports on 127.0.0.1")
     result = {}
     if app != "blender":
         result["zbrush"] = {
-            "host": LOCAL, "port": DEFAULT_PORT,
-            "env": {"ZBRUSH_BRIDGE_HOST": LOCAL, "ZBRUSH_BRIDGE_PORT": str(DEFAULT_PORT)},
+            "host": LOCAL, "port": zbrush_port,
+            "env": {"ZBRUSH_BRIDGE_HOST": LOCAL, "ZBRUSH_BRIDGE_PORT": str(zbrush_port)},
+            "plugin_env": {
+                "DCC_MCP_ZBRUSH_SOCKET_HOST": LOCAL,
+                "DCC_MCP_ZBRUSH_SOCKET_PORT": str(zbrush_port),
+            },
         }
     if app != "zbrush":
         result["blender"] = {
@@ -90,11 +99,13 @@ if __name__ == "__main__":
     parser.add_argument("--app", choices=("both", "blender", "zbrush"), default="both")
     parser.add_argument("--blender-port", type=int,
                         help="Explicit fallback on 127.0.0.1, also set it in the scene")
+    parser.add_argument("--zbrush-port", type=int,
+                        help="Use this port for both the ZBrush plug-in and MCP server")
     parser.add_argument("--check", action="store_true",
                         help="Test simultaneous binds before starting the selected DCCs")
     args = parser.parse_args()
     try:
-        endpoints = plan(args.app, args.blender_port)
+        endpoints = plan(args.app, args.blender_port, args.zbrush_port)
         if args.check:
             check_available(endpoints)
     except (ValueError, RuntimeError) as exc:

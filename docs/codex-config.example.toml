@@ -12,6 +12,8 @@ tool_timeout_sec = 1800
 [mcp_servers.zbrush]
 command = "<ZBRUSH_MCP_EXECUTABLE>"
 args = ["serve"]
+# Use the matching v0.2.0 bridge inside ZBrush.
+env = { ZBRUSH_BRIDGE_HOST = "127.0.0.1", ZBRUSH_BRIDGE_PORT = "9877" }
 enabled = false
 startup_timeout_sec = 60
 tool_timeout_sec = 1800
@@ -33,6 +35,7 @@ tool_timeout_sec = 1800
 
 [mcp_servers.blender]
 command = "<MCP_FOR_BLENDER_EXECUTABLE>"
+args = ["--host", "127.0.0.1", "--port", "9876"]
 enabled = false
 startup_timeout_sec = 60
 tool_timeout_sec = 1800

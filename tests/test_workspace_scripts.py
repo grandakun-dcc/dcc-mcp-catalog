@@ -35,8 +35,9 @@ def test_bootstrap_dry_run_lists_all_new_maya_repositories(tmp_path):
     assert "CHECKOUT" in result.stdout
     line = next(row for row in result.stdout.splitlines() if row.startswith("BRIDGE_PLAN\t"))
     plan = json.loads(line.split("\t", 1)[1])
-    assert plan["zbrush"]["port"] == 9876
-    assert plan["blender"]["port"] == 9877
+    assert plan["zbrush"]["port"] == 9877
+    assert plan["blender"]["port"] == 9876
+    assert plan["zbrush"]["plugin_env"]["DCC_MCP_ZBRUSH_SOCKET_PORT"] == "9877"
     assert plan["zbrush"]["host"] == plan["blender"]["host"] == "127.0.0.1"
 
 
