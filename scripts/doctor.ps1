@@ -53,7 +53,8 @@ foreach ($row in $rows) {
         continue
     }
 
-    $branch = (& git -C $path branch --show-current).Trim()
+    $branch = (& git -C $path rev-parse --abbrev-ref HEAD).Trim()
+    if ($branch -eq "HEAD") { $branch = "(detached)" }
     $dirty = [bool](& git -C $path status --porcelain)
     $remote = (& git -C $path remote get-url origin).Trim()
     $currentCommit = (& git -C $path rev-parse HEAD).Trim()
