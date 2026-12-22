@@ -30,6 +30,15 @@ Atom project workflows, internal documentation references, and Perforce
 guidance are intentionally excluded from this public catalog and public skill
 collection.
 
+## Client template
+
+Use the [disabled Codex template](docs/codex-config.example.toml) as a
+starting point. Replace placeholders with verified local paths, copying
+Painter settings from its freshly generated `mcp.json`. Enable one server
+at a time. Reuse an existing entry even when it has a different name.
+Keep all Maya extensions under `dcc_maya`. Never commit personal settings
+or credentials.
+
 ## Validate
 
 ```powershell

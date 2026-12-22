@@ -1,0 +1,46 @@
+# Safe template only. Replace every <PLACEHOLDER>, verify each server locally,
+# then enable one entry at a time. Do not paste this file unchanged.
+
+[mcp_servers.dcc_maya]
+command = "<MAYA_MCP_PYTHON>"
+args = ["-m", "maya_mcp.server"]
+env = { PYTHONUTF8 = "1", PYTHONIOENCODING = "utf-8" }
+enabled = false
+startup_timeout_sec = 60
+tool_timeout_sec = 1800
+
+[mcp_servers.zbrush]
+command = "<ZBRUSH_MCP_EXECUTABLE>"
+args = ["serve"]
+enabled = false
+startup_timeout_sec = 60
+tool_timeout_sec = 1800
+
+# Replace command, args and env with the installer-generated mcp.json entry.
+[mcp_servers.painter]
+command = "<PAINTER_MCP_PYTHON>"
+args = ["-m", "substancepainter_mcp", "serve"]
+env = { PAINTER_MCP_HOME = "<STATE_DIR>", PAINTER_MCP_CONNECTION = "<CONNECTION_JSON>", PYTHONDONTWRITEBYTECODE = "1" }
+enabled = false
+startup_timeout_sec = 60
+tool_timeout_sec = 1800
+
+[mcp_servers.toolbag]
+command = "<MARMOSET_MCP_EXECUTABLE>"
+enabled = false
+startup_timeout_sec = 60
+tool_timeout_sec = 1800
+
+[mcp_servers.blender]
+command = "<MCP_FOR_BLENDER_EXECUTABLE>"
+enabled = false
+startup_timeout_sec = 60
+tool_timeout_sec = 1800
+
+[mcp_servers.photoshop]
+command = "<NODE_EXECUTABLE>"
+args = ["<PHOTOSHOP_MCP_IMT_DIST_INDEX_JS>"]
+env = { PS_MCP_FACADE = "1", PS_MCP_UXP = "1" }
+enabled = false
+startup_timeout_sec = 60
+tool_timeout_sec = 1800
