@@ -4,7 +4,7 @@ Public source of truth for the DCC MCP repositories maintained under
 `grandakun-dcc`.
 
 The current catalog covers Maya, ZBrush, Substance 3D Painter, Marmoset
-Toolbag, and Photoshop. Use the standalone Node.js server from
+Toolbag, Blender, and Photoshop. Use the standalone Node.js server from
 [`grandakun-dcc/dcc-mcp-photoshop`](https://github.com/grandakun-dcc/dcc-mcp-photoshop)
 over stdio. Register the built `dist/index.js` entry as `photoshop`. The catalog
 counts 11 tools with `PS_MCP_FACADE=1` and `PS_MCP_UXP=1`, or 10 without UXP.
@@ -41,12 +41,34 @@ python scripts/validate_catalog.py
 `catalog/releases.lock.yaml` records only combinations that have been verified.
 Do not point production configuration at an unpinned branch.
 
-Blender is installed from its external published package rather than cloned
-from this workspace. The verified dependency is `mcp-for-blender==2.3.1`:
+## Upstream updates
+
+The Maya, Substance Painter, Marmoset and Blender forks check their GitHub
+parents daily at 19:37 UTC. Each fork runs its own **Sync upstream into main**
+workflow. It merges changes into the fork only. A conflict or rejected merge
+fails the run for manual review. No pull request or push goes to the parent.
+Use the Actions tab to run the check manually or inspect failures.
+
+Treat fork main branches as integration branches. Test a candidate with its
+DCC before updating the release lock. Syncing a fork does not change the
+catalog lock or installed clients. Photoshop uses an imported implementation
+and ZBrush vendors a bridge snapshot. Neither uses this automatic merge.
+
+## Blender
+
+Bootstrap checks out [mcp-for-blender](https://github.com/grandakun-dcc/mcp-for-blender)
+at the catalog commit. Use Python 3.10 or newer. From the workspace root,
+install the locked checkout into a dedicated environment:
 
 ```powershell
-uvx mcp-for-blender setup
+uv venv .venv-blender
+uv pip install --python .venv-blender/Scripts/python.exe ./mcp-for-blender
+.\.venv-blender\Scripts\mcp-for-blender.exe setup
 ```
+
+Register the installed `mcp-for-blender` executable as a stdio server.
+Match the client `--port` to the Blender add-on. Verify with
+`get_addon_status` and `get_scene_info`.
 
 ## Maya extension workspace
 

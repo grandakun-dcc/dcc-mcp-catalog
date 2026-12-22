@@ -108,6 +108,23 @@ def test_valid_catalog_has_no_errors(
     assert combined_tool_count(valid_catalog, "dcc_maya") == 72
 
 
+def test_blender_fork_is_in_bootstrap_with_verified_revision():
+    root = Path(__file__).resolve().parents[1] / "catalog"
+    data = load_catalog(root / "servers.yaml")
+    compatibility = load_catalog(root / "compatibility.yaml")
+    releases = load_catalog(root / "releases.lock.yaml")
+    assert validate_catalog(data, compatibility, releases) == []
+    server = next(s for s in data["servers"] if s["id"] == "dcc_blender")
+    assert server["upstream"] == "ahujasid/mcp-for-blender"
+    assert server["version"] == "2.3.1"
+    assert server["transport"] == "stdio"
+    assert (
+        "grandakun-dcc/mcp-for-blender",
+        "mcp-for-blender",
+        "2662ce0e91931717545834bc3e6574a80bb3933c",
+    ) in _repository_rows(data, releases)
+
+
 def test_repository_catalog_includes_photoshop():
     root = Path(__file__).resolve().parents[1]
     data = load_catalog(root / "catalog" / "servers.yaml")

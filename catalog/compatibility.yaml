@@ -41,3 +41,8 @@ compatibility:
     server_version: 1.0.0
     dcc_versions: ["25.11"]
     node_versions: [">=18"]
+
+  dcc_blender:
+    server_version: 2.3.1
+    dcc_versions: ["4.2.21"]
+    python_versions: [">=3.10"]

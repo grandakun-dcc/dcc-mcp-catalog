@@ -52,6 +52,15 @@ servers:
     transport: stdio
     tools: 11  # Compact facade with UXP enabled
 
+  - id: dcc_blender
+    display_name: MCP for Blender
+    repository: grandakun-dcc/mcp-for-blender
+    visibility: public
+    kind: fork
+    upstream: ahujasid/mcp-for-blender
+    version: 2.3.1
+    transport: stdio
+
 extensions:
   - id: maya_xiaota
     extension_id: xiaota
