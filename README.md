@@ -5,7 +5,7 @@ Public source of truth for the DCC MCP repositories maintained under
 
 The current catalog covers Maya, ZBrush, Substance 3D Painter, Marmoset
 Toolbag, Blender, and Photoshop. Use the standalone Node.js server from
-[`grandakun-dcc/dcc-mcp-photoshop`](https://github.com/grandakun-dcc/dcc-mcp-photoshop)
+[`grandakun-dcc/photoshop-mcp-imt`](https://github.com/grandakun-dcc/photoshop-mcp-imt)
 over stdio. Register the built `dist/index.js` entry as `photoshop`. The catalog
 counts 11 tools with `PS_MCP_FACADE=1` and `PS_MCP_UXP=1`, or 10 without UXP.
 This setup requires no shared gateway.
@@ -43,7 +43,7 @@ Do not point production configuration at an unpinned branch.
 
 ## Upstream updates
 
-The Maya, Substance Painter, Marmoset and Blender forks check their GitHub
+The Maya, Substance Painter, Marmoset, Blender and Photoshop forks check their GitHub
 parents daily at 19:37 UTC. In the fork, open **Actions → Sync upstream into main
 → Run workflow** and select the `main` branch. Nothing is sent to the parent.
 
@@ -70,8 +70,18 @@ want to reapply that update. Keep backup branches while rollback is needed.
 
 Treat fork main branches as integration branches. Test a candidate with its
 DCC before updating the release lock. Syncing a fork does not change the
-catalog lock or installed clients. Photoshop uses an imported implementation
-and ZBrush vendors a bridge snapshot. Neither uses this automatic merge.
+catalog lock or installed clients. ZBrush maintains its own server and
+vendors a bridge snapshot. It does not use whole-repository sync.
+
+## Photoshop migration
+
+Bootstrap checks out the Photoshop fork into `photoshop-mcp-imt`. Run
+`npm ci` and `npm run check` there with Node.js 22. Point the existing
+`photoshop` client entry at that checkout's built `dist/index.js` after
+verification. Keep the npm package name `dcc-mcp-photoshop`. Do not register
+both copies. Existing installations can keep using the previous build until
+migration. The [previous source snapshot](https://github.com/grandakun-dcc/dcc-mcp-photoshop/tree/4e007c94163e8538cc2f15835f5d14c707657904)
+remains available for rollback.
 
 ## Blender
 

@@ -44,7 +44,7 @@ servers:
 
   - id: dcc_photoshop
     display_name: Photoshop MCP
-    repository: grandakun-dcc/dcc-mcp-photoshop
+    repository: grandakun-dcc/photoshop-mcp-imt
     visibility: public
     kind: fork
     upstream: Immersive-Media-Technologies/photoshop-mcp-imt

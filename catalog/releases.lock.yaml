@@ -33,7 +33,7 @@ releases:
 
   dcc_photoshop:
     version: 1.0.0
-    commit: 4e007c94163e8538cc2f15835f5d14c707657904
+    commit: e31e3b60a2bd45429c2a1a5bb4fd2911a82699b5
 
   dcc_blender:
     version: 2.3.1

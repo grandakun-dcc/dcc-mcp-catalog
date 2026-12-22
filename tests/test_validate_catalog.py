@@ -133,7 +133,9 @@ def test_repository_catalog_includes_photoshop():
 
     assert validate_catalog(data, compatibility, releases) == []
     server = next(item for item in data["servers"] if item["id"] == "dcc_photoshop")
-    assert server["repository"] == "grandakun-dcc/dcc-mcp-photoshop"
+    assert server["repository"] == "grandakun-dcc/photoshop-mcp-imt"
+    assert server["kind"] == "fork"
+    assert (server["repository"], "photoshop-mcp-imt", releases["releases"]["dcc_photoshop"]["commit"]) in _repository_rows(data, releases)
     assert server["version"] == "1.0.0"
     assert server["tools"] == 11
     assert server["transport"] == "stdio"
@@ -142,7 +144,7 @@ def test_repository_catalog_includes_photoshop():
     assert runtime["node_versions"] == [">=18"]
     assert "python_versions" not in runtime
     assert releases["releases"]["dcc_photoshop"]["commit"] == (
-        "4e007c94163e8538cc2f15835f5d14c707657904"
+        "e31e3b60a2bd45429c2a1a5bb4fd2911a82699b5"
     )
 
 
