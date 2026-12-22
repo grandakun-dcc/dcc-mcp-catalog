@@ -4,8 +4,11 @@ Public source of truth for the DCC MCP repositories maintained under
 `grandakun-dcc`.
 
 The current catalog covers Maya, ZBrush, Substance 3D Painter, Marmoset
-Toolbag, and Photoshop. Photoshop MCP is maintained as the public fork
-`grandakun-dcc/dcc-mcp-photoshop`.
+Toolbag, and Photoshop. Use the standalone Node.js server from
+[`grandakun-dcc/dcc-mcp-photoshop`](https://github.com/grandakun-dcc/dcc-mcp-photoshop)
+over stdio. Register the built `dist/index.js` entry as `photoshop`. The catalog
+counts 11 tools with `PS_MCP_FACADE=1` and `PS_MCP_UXP=1`, or 10 without UXP.
+This setup requires no shared gateway.
 
 ## Codex skills
 

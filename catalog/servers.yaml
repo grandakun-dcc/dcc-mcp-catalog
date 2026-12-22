@@ -47,10 +47,10 @@ servers:
     repository: grandakun-dcc/dcc-mcp-photoshop
     visibility: public
     kind: fork
-    upstream: dcc-mcp/dcc-mcp-photoshop
-    version: 0.1.45
+    upstream: Immersive-Media-Technologies/photoshop-mcp-imt
+    version: 1.0.0
     transport: stdio
-    tools: 55
+    tools: 11  # Compact facade with UXP enabled
 
 extensions:
   - id: maya_xiaota

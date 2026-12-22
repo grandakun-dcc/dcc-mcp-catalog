@@ -38,6 +38,6 @@ compatibility:
     dcc_versions: ["5.0.7"]
 
   dcc_photoshop:
-    server_version: 0.1.45
+    server_version: 1.0.0
     dcc_versions: ["25.11"]
-    python_versions: ["3.11"]
+    node_versions: [">=18"]
