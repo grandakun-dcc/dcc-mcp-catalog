@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 from collections.abc import Iterable
@@ -105,9 +107,20 @@ def validate_catalog(
         if item.get("visibility") not in {"public", "private"}:
             raise CatalogError(f"{item_id}: visibility must be public or private")
 
+    clients: set[str] = set()
     for server in servers:
         server_id = server["id"]
         server_by_id[server_id] = server
+        client = server.get("client")
+        if not isinstance(client, str) or not client or client in clients:
+            raise CatalogError(f"{server_id}: missing or duplicate client")
+        clients.add(client)
+        for field in ("setup_requires", "verify"):
+            values = _require_list(server, field)
+            if not values or not all(isinstance(value, str) and value for value in values):
+                raise CatalogError(f"{server_id}: missing or invalid {field}")
+        if len(server["verify"]) != 2 or len(set(server["verify"])) != 2:
+            raise CatalogError(f"{server_id}: provide two distinct verification tools")
         if server.get("kind") not in {"owned", "fork"}:
             raise CatalogError(f"{server_id}: kind must be owned or fork")
         if server.get("kind") == "fork" and not server.get("upstream"):
@@ -268,11 +281,7 @@ def inspect_installed_extensions(
     if entry_points is None:
         entry_points = metadata.entry_points(group=ENTRY_POINT_GROUP)
     if disabled_ids is None:
-        disabled_ids = {
-            value.strip()
-            for value in os.environ.get(DISABLED_EXTENSIONS_ENV, "").split(",")
-            if value.strip()
-        }
+        disabled_ids = _disabled_ids(os.environ.get(DISABLED_EXTENSIONS_ENV, ""))
 
     entry_points_by_name = {entry.name: entry for entry in entry_points}
     errors: list[str] = []
@@ -291,6 +300,7 @@ def inspect_installed_extensions(
             )
         if extension_id in disabled_ids:
             errors.append(f"{extension_id}: disabled by {DISABLED_EXTENSIONS_ENV}")
+            continue
 
         entry_point = entry_points_by_name.get(extension_id)
         if entry_point is None:
@@ -346,6 +356,8 @@ def validate_workspace(
         if entry_points.get(expected_entry["name"]) != expected_entry["value"]:
             errors.append(f"{extension['extension_id']}: pyproject Entry Point mismatch")
 
+    if not {"maya_xiaota", "maya_hairpin"} <= {ext["id"] for ext in data["extensions"]}:
+        return errors
     hairpin_lock_path = workspace_root / "maya-tools-xiaota" / "hairpin.lock.yaml"
     if hairpin_lock_path.is_file():
         hairpin_lock = load_catalog(hairpin_lock_path)
@@ -380,26 +392,154 @@ def _run_git_check(
     for repository, directory, locked_commit in repository_rows:
         path = workspace_root / directory
         if not path.is_dir():
+            print(f"MISSING\t{repository}\t{path}")
             errors.append(f"{repository}: repository directory is missing")
             continue
-        result = subprocess.run(
-            ["git", "-C", str(path), "rev-parse", "--is-inside-work-tree"],
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        if result.returncode != 0 or result.stdout.strip() != "true":
+
+        def git(*args):
+            result = subprocess.run(["git", "-C", str(path), *args], capture_output=True,
+                                    encoding="utf-8", errors="replace")
+            return result.stdout.strip() if result.returncode == 0 else None
+
+        top = git("rev-parse", "--show-toplevel")
+        if not top or Path(top).resolve() != path.resolve():
+            print(f"NOT_GIT\t{repository}\t{path}")
             errors.append(f"{repository}: directory is not a git repository")
             continue
-        result = subprocess.run(
-            ["git", "-C", str(path), "rev-parse", "HEAD"],
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        if result.returncode != 0 or not result.stdout.strip().startswith(locked_commit):
+        current = git("rev-parse", "HEAD")
+        if not current or not current.startswith(locked_commit):
             errors.append(f"{repository}: revision does not match locked commit")
+            print(f"DRIFT\t{repository}\t{current}\t{locked_commit}")
+            continue
+        if git("status", "--porcelain") != "":
+            errors.append(f"{repository}: dirty or unreadable working tree")
+            print(f"DIRTY\t{repository}")
+            continue
+        remote = git("remote", "get-url", "origin") or ""
+        if remote.removesuffix(".git") not in {
+            f"https://github.com/{repository}", f"git@github.com:{repository}",
+            f"ssh://git@github.com/{repository}",
+        }:
+            errors.append(f"{repository}: unexpected origin")
+            continue
+        print(f"CLEAN\t{repository}\t{current}")
     return errors
+
+
+def _package_present(name: str) -> bool:
+    try:
+        metadata.version(name)
+        return True
+    except metadata.PackageNotFoundError:
+        return False
+
+
+def select_catalog(
+    data: dict[str, Any], targets: str | None = None, workspace: Path | None = None
+) -> dict[str, Any]:
+    """Select task dependencies or local checkouts after validating the full catalog."""
+    items = [*data["servers"], *data["extensions"]]
+    if targets is not None:
+        aliases = {}
+        for item in items:
+            for name in (item["id"], item["id"].removeprefix("dcc_"),
+                         item.get("client"), item.get("extension_id")):
+                if name:
+                    aliases[name] = item["id"]
+        selected = set()
+        for value in targets.split(","):
+            name = value.strip().lower()
+            if name not in aliases:
+                raise CatalogError(f"unknown or empty target: {name!r}")
+            selected.add(aliases[name])
+    elif workspace is not None:
+        selected = {item["id"] for item in items
+                    if (workspace / item["repository"].split("/")[1]).exists()}
+    else:
+        return data
+
+    selected.update(ext["extends"] for ext in data["extensions"] if ext["id"] in selected)
+    return {**data, **{key: [item for item in data[key] if item["id"] in selected]
+                       for key in ("servers", "extensions")}}
+
+
+def _disabled_ids(value: str) -> set[str]:
+    return {name.strip() for name in value.split(",") if name.strip()}
+
+
+def _client_kind(command: str, args: list[str]) -> str | None:
+    exe = Path(command).stem.lower()
+    if exe.startswith("python"):
+        if args[:2] == ["-m", "maya_mcp.server"]:
+            return "maya"
+        if args[:2] == ["-m", "substancepainter_mcp"]:
+            return "painter"
+    if exe == "node" and args and "photoshop-mcp" in args[0].lower():
+        return "photoshop"
+    return {
+        "maya-mcp": "maya",
+        "substancepainter-mcp": "painter",
+        "mcp-for-blender": "blender",
+        "zbrush-mcp": "zbrush",
+        "toolbag-mcp": "toolbag",
+    }.get(exe)
+
+
+def _client_check(
+    data: dict[str, Any], path: Path, installed_only: bool
+) -> tuple[list[str], Path | None, set[str]]:
+    """Read static settings only. Never execute commands or print client secrets."""
+    with path.open("rb") as stream:
+        entries = tomllib.load(stream).get("mcp_servers", {})
+    if not isinstance(entries, dict):
+        raise CatalogError("invalid mcp_servers table")
+    errors = []
+    disabled = os.environ.get(DISABLED_EXTENSIONS_ENV, "")
+    maya_python = None
+    for server in data["servers"]:
+        key = server["client"]
+        names = {key, server["id"], server["id"].removeprefix("dcc_")}
+        matches = []
+        for name, entry in entries.items():
+            if not isinstance(entry, dict) or entry.get("enabled", True) is False:
+                continue
+            command = entry.get("command", "")
+            args = entry.get("args", [])
+            if (not isinstance(command, str) or not isinstance(args, list)
+                    or not all(isinstance(arg, str) for arg in args)):
+                if name in names:
+                    errors.append(f"{key}: invalid command or args")
+                continue
+            kind = _client_kind(command, args)
+            if name in names or kind == key:
+                matches.append((entry, command, args, kind))
+        if not matches and installed_only:
+            continue
+        if len(matches) != 1:
+            errors.append(f"{key}: expected one enabled client entry, found {len(matches)}")
+            continue
+        entry, command, args, kind = matches[0]
+        env = entry.get("env", {})
+        executable = shutil.which(command) if command else None
+        if (not executable or entry.get("url") or not isinstance(env, dict)
+                or not isinstance(env.get(DISABLED_EXTENSIONS_ENV, ""), str)):
+            errors.append(f"{key}: invalid stdio settings or executable unavailable")
+            continue
+        valid = kind == key
+        if key == "photoshop":
+            valid = (Path(command).stem.lower() == "node" and args
+                     and Path(args[0]).is_file() and Path(args[0]).name == "index.js")
+        elif key in {"painter", "zbrush"}:
+            valid = valid and "serve" in args
+        elif key == "maya":
+            disabled = env.get(DISABLED_EXTENSIONS_ENV, disabled)
+            if Path(command).stem.lower().startswith("python"):
+                maya_python = Path(executable)
+        if not valid:
+            errors.append(f"{key}: check the launch command against the client template")
+            continue
+        print(f"CONFIGURED\t{key}")
+    return errors, maya_python, _disabled_ids(disabled)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -410,35 +550,87 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--workspace-root", type=Path)
     parser.add_argument("--check-installed", action="store_true")
     parser.add_argument("--list-repositories", action="store_true")
+    scope = parser.add_mutually_exclusive_group()
+    scope.add_argument("--target", help="Comma-separated client, server or extension IDs")
+    scope.add_argument("--installed-only", action="store_true")
+    parser.add_argument("--client-config", type=Path, help="Check enabled Codex entries instead of sources")
+    parser.add_argument("--plan", action="store_true", help="Print selected deployment metadata as JSON")
     args = parser.parse_args(argv)
+    if args.client_config and (args.list_repositories or args.plan):
+        parser.error("client configuration cannot be used to plan source checkouts")
+    if args.client_config and args.workspace_root:
+        parser.error("check workspace and client separately")
+    if args.installed_only and args.workspace_root and not args.workspace_root.is_dir():
+        parser.error("workspace inventory requires an existing directory")
+    if args.installed_only and not (args.workspace_root or args.client_config):
+        parser.error("--installed-only needs --workspace-root or --client-config")
 
     data = load_catalog(args.path)
     compatibility = load_catalog(args.compatibility)
     releases = load_catalog(args.releases)
     validate_catalog(data, compatibility, releases)
-
+    data = select_catalog(data, args.target, args.workspace_root if args.installed_only else None)
+    rows = _repository_rows(data, releases)
+    if args.plan:
+        print(json.dumps([
+            {**item, "commit": releases["releases"][item["id"]]["commit"]}
+            for item in [*data["servers"], *data["extensions"]]
+        ]))
+        return 0
     if args.list_repositories:
-        for repository, directory, commit in _repository_rows(data, releases):
-            print(f"{repository}\t{directory}\t{commit}")
+        for row in rows:
+            print("\t".join(row))
         return 0
 
     errors: list[str] = []
-    if args.workspace_root is not None:
-        errors.extend(
-            _run_git_check(args.workspace_root, _repository_rows(data, releases))
-        )
+    disabled = _disabled_ids(os.environ.get(DISABLED_EXTENSIONS_ENV, ""))
+    if args.client_config:
+        errors, maya_python, disabled = _client_check(data, args.client_config, args.installed_only)
+        if args.check_installed and data["extensions"]:
+            if maya_python is None or maya_python.absolute() != Path(sys.executable).absolute():
+                if not args.installed_only:
+                    errors.append("run adapter checks with the configured Maya MCP Python")
+                else:
+                    print("SKIP\tMaya adapters (no matching client Python)")
+                data = {**data, "extensions": []}
+    if args.workspace_root:
+        errors.extend(_run_git_check(args.workspace_root, rows))
         errors.extend(validate_workspace(data, releases, args.workspace_root))
-    if args.check_installed:
-        errors.extend(inspect_installed_extensions(data))
+        if not rows:
+            print("SKIP\tNo catalog checkouts in workspace")
+    if args.check_installed and data["extensions"]:
+        if args.installed_only:
+            installed = {ep.name for ep in metadata.entry_points(group=ENTRY_POINT_GROUP)}
+            extensions = []
+            for item in data["extensions"]:
+                name = item["extension_id"]
+                if name in disabled:
+                    print(f"SKIP\t{name} disabled")
+                elif name in installed or _package_present(item["adapter_package"]):
+                    extensions.append(item)
+                else:
+                    print(f"SKIP\t{name} not installed")
+            data = {**data, "extensions": extensions}
+        errors.extend(inspect_installed_extensions(data, disabled_ids=disabled))
+        if not errors:
+            for item in data["extensions"]:
+                print(f"ADAPTER\t{item['extension_id']}\t{item['adapter_version']}")
     if errors:
         for error in errors:
             print(f"ERROR\t{error}", file=sys.stderr)
         return 1
 
-    total = combined_tool_count(data, "dcc_maya")
-    print(f"Catalog valid: {args.path}; dcc_maya installed-combination tools={total}")
+    if args.client_config:
+        print("Static client check complete. Live verification pending.")
+    else:
+        print(f"Catalog valid: {args.path}")
+    if not args.client_config and any(item["id"] == "dcc_maya" for item in data["servers"]):
+        print(f"Expected Maya tools for selection: {combined_tool_count(data, 'dcc_maya')}")
     return 0
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    try:
+        raise SystemExit(main())
+    except (CatalogError, OSError, tomllib.TOMLDecodeError) as exc:
+        sys.exit(f"ERROR\t{exc}")

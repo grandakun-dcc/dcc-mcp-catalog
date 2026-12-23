@@ -98,7 +98,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--app", choices=("both", "blender", "zbrush"), default="both")
     parser.add_argument("--blender-port", type=int,
-                        help="Explicit fallback on 127.0.0.1, also set it in the scene")
+                        help="Explicit fallback on 127.0.0.1, also set it in add-on preferences")
     parser.add_argument("--zbrush-port", type=int,
                         help="Use this port for both the ZBrush plug-in and MCP server")
     parser.add_argument("--check", action="store_true",

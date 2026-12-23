@@ -3,7 +3,9 @@ param(
     [string]$Python = "python",
     [switch]$InstallExtensions,
     [switch]$DryRun,
-    [switch]$CheckBridgePorts
+    [switch]$CheckBridgePorts,
+    [string[]]$Target,
+    [switch]$All
 )
 
 $ErrorActionPreference = "Stop"
@@ -32,35 +34,58 @@ if (Test-Path -LiteralPath $WorkspaceRoot -PathType Leaf) {
     throw "Workspace root is not a directory: $WorkspaceRoot"
 }
 
-$rows = & $Python $validator $servers --compatibility $compatibility --releases $releases --list-repositories
-if ($LASTEXITCODE -ne 0) {
-    throw "Catalog validation failed"
+if ($All -and $PSBoundParameters.ContainsKey('Target')) {
+    throw "Specify either -Target or -All"
+}
+$selection = @()
+if (-not $All) {
+    if (-not $Target) { throw "Choose -Target (for example photoshop or maya,xiaota) or explicitly use -All" }
+    $selection = @("--target", ($Target -join ","))
+}
+$json = & $Python $validator $servers --compatibility $compatibility --releases $releases --plan @selection
+if ($LASTEXITCODE -ne 0) { throw "Catalog validation failed" }
+$items = @($json | ConvertFrom-Json)
+if ($InstallExtensions -and "dcc_maya" -notin $items.id) {
+    throw "-InstallExtensions requires a Maya target"
 }
 
-# Source-only workspaces may already have running DCCs. Only bind on request.
-$planArgs = @()
-if ($CheckBridgePorts -and -not $DryRun) { $planArgs += "--check" }
-$bridgePlan = & $Python (Join-Path $PSScriptRoot "bridge_endpoints.py") @planArgs
-if ($LASTEXITCODE -ne 0) { throw "DCC bridge preflight failed" }
-Write-Output "BRIDGE_PLAN`t$bridgePlan"
+# Never reserve ports for an unrelated DCC.
+$bridges = @($items | Where-Object { $_.client -in "blender", "zbrush" })
+if ($bridges.Count) {
+    $app = if ($bridges.Count -eq 2) { "both" } else { $bridges[0].client }
+    $planArgs = @("--app", $app)
+    if ($CheckBridgePorts -and -not $DryRun) { $planArgs += "--check" }
+    $bridgePlan = & $Python (Join-Path $PSScriptRoot "bridge_endpoints.py") @planArgs
+    if ($LASTEXITCODE -ne 0) { throw "DCC bridge preflight failed" }
+    Write-Output "BRIDGE_PLAN`t$bridgePlan"
+}
 
-foreach ($row in $rows) {
-    $parts = $row -split "`t", 3
-    $repository = $parts[0]
-    $name = $parts[1]
-    $commit = $parts[2]
+$packages = @()
+foreach ($item in $items) {
+    $repository = $item.repository
+    $name = $repository.Split('/')[1]
+    $commit = $item.commit
     $path = Join-Path $WorkspaceRoot $name
+    if ($item.id -eq "dcc_maya") { $packages += $path }
+    if ($item.extends -eq "dcc_maya") { $packages += Join-Path $path "integrations/mcp" }
 
     if (Test-Path -LiteralPath $path) {
-        if (-not (Test-GitRepository -Path $path)) {
+        if (-not (Test-Path -LiteralPath (Join-Path $path ".git")) -or -not (Test-GitRepository -Path $path)) {
             throw "Repository directory exists but is not a git repository: $path"
         }
-        if (& git -C $path status --porcelain) {
+        $origin = & git -C $path remote get-url origin
+        if ($LASTEXITCODE -ne 0 -or $origin -notin @(
+            "https://github.com/$repository.git", "https://github.com/$repository",
+            "git@github.com:$repository.git", "git@github.com:$repository",
+            "ssh://git@github.com/$repository.git"
+        )) { throw "Unexpected origin for $repository" }
+        $changes = & git -C $path status --porcelain
+        if ($LASTEXITCODE -ne 0 -or $changes) {
             throw "Repository has local changes: $path"
         }
         Write-Output "EXISTS`t$repository`t$path"
         if (-not $DryRun) {
-            & git -C $path fetch --prune
+            & git -C $path fetch origin
             if ($LASTEXITCODE -ne 0) {
                 throw "Failed to fetch $repository"
             }
@@ -70,7 +95,7 @@ foreach ($row in $rows) {
         Write-Output "CLONE`t$repository`t$path"
         if (-not $DryRun) {
             New-Item -ItemType Directory -Force -Path $WorkspaceRoot | Out-Null
-            & gh repo clone $repository $path
+            & git clone --no-checkout "https://github.com/$repository.git" $path
             if ($LASTEXITCODE -ne 0) {
                 throw "Failed to clone $repository"
             }
@@ -91,16 +116,15 @@ foreach ($row in $rows) {
 }
 
 if ($InstallExtensions) {
-    $packages = @(
-        (Join-Path $WorkspaceRoot "maya-mcp"),
-        (Join-Path $WorkspaceRoot "maya-tools-xiaota\integrations\mcp"),
-        (Join-Path $WorkspaceRoot "maya-tools-hairpin\integrations\mcp"),
-        (Join-Path $WorkspaceRoot "maya-tools-openaigenmaya\integrations\mcp")
-    )
     foreach ($package in $packages) {
         Write-Output "INSTALL`t$package"
         if (-not $DryRun) {
-            & $Python -m pip install -e $package
+            if (Get-Command uv -ErrorAction SilentlyContinue) {
+                & uv pip install --python $Python -e $package
+            }
+            else {
+                & $Python -m pip install -e $package
+            }
             if ($LASTEXITCODE -ne 0) {
                 throw "Failed to install $package"
             }

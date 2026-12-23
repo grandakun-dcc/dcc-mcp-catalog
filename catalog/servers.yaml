@@ -2,6 +2,9 @@ schema_version: 1
 
 servers:
   - id: dcc_maya
+    client: maya
+    setup_requires: [python, uv, git]
+    verify: [health.check, scene.info]
     display_name: Maya MCP
     repository: grandakun-dcc/maya-mcp
     visibility: public
@@ -12,6 +15,9 @@ servers:
     tools: 71
 
   - id: dcc_zbrush
+    client: zbrush
+    setup_requires: [python, git]
+    verify: [zbrush_session, zbrush_scene]
     display_name: ZBrush MCP
     repository: grandakun-dcc/zbrush-mcp
     visibility: public
@@ -24,6 +30,9 @@ servers:
       relationship: vendored-snapshot
 
   - id: dcc_substance_painter
+    client: painter
+    setup_requires: [python, git]
+    verify: [painter_status, painter_observe]
     display_name: Substance Painter MCP
     repository: grandakun-dcc/substance-painter-mcp
     visibility: public
@@ -31,18 +40,26 @@ servers:
     upstream: elliezu/SubstancePainterMCP
     version: 1.0.0
     transport: stdio
-    tools: 79
+    tools: 8
+    operations: {native: 45, workflow: 79, mesh_export: 2}
 
   - id: dcc_marmoset
+    client: toolbag
+    setup_requires: [python, uv, git]
+    verify: [status, scene_info]
     display_name: Marmoset Toolbag MCP
     repository: grandakun-dcc/marmoset-mcp
     visibility: public
     kind: fork
     upstream: LandgrafRalle/toolbag-mcp
+    tools: 93
     version: 0.1.0
     transport: stdio
 
   - id: dcc_photoshop
+    client: photoshop
+    setup_requires: [node, npm, git]
+    verify: [ps_get_state, ps_get_layers]
     display_name: Photoshop MCP
     repository: grandakun-dcc/photoshop-mcp-imt
     visibility: public
@@ -53,11 +70,15 @@ servers:
     tools: 11  # Compact facade with UXP enabled
 
   - id: dcc_blender
+    client: blender
+    setup_requires: [python, uv, git]
+    verify: [get_addon_status, get_scene_info]
     display_name: MCP for Blender
     repository: grandakun-dcc/mcp-for-blender
     visibility: public
     kind: fork
     upstream: ahujasid/mcp-for-blender
+    tools: 14  # Offline discovery, live capabilities can vary
     version: 2.7.0
     transport: stdio
 

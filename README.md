@@ -10,6 +10,59 @@ over stdio. Register the built `dist/index.js` entry as `photoshop`. The catalog
 counts 11 tools with `PS_MCP_FACADE=1` and `PS_MCP_UXP=1`, or 10 without UXP.
 This setup requires no shared gateway.
 
+## Choose a task scope
+
+The agent chooses the smallest set of hosts that can preserve the source and
+deliver the requested result. Honor an explicit host and project rules first.
+Reuse an available session when compatible. Each selected MCP server runs
+independently over stdio. The catalog supplies versions, dependencies and
+read-only checks. It does not route traffic, launch applications or control
+client prewarming.
+
+Use PowerShell from this repository and a Python environment with PyYAML
+(`python -m pip install -e .` for the catalog, Python 3.11 recommended).
+Use `-Python` to select a different interpreter. The catalog helper has its
+own dependencies. For instance, the Photoshop server itself needs Node.js.
+
+| Scope | Command | What is checked |
+| --- | --- | --- |
+| Task | `.\scripts\doctor.ps1 -Target photoshop` | Only the selected sources and dependencies. Missing targets fail. |
+| Local workspace | `.\scripts\doctor.ps1` | Present checkouts. Uninstalled or disabled optional adapters are skipped during package checks. |
+| Release workspace | `.\scripts\doctor.ps1 -All` | All six source repositories and three private adapters, including installed packages and Entry Points. |
+| Client | `.\scripts\doctor.ps1 -ClientConfig "$HOME\.codex\config.toml" -Target photoshop` | Enabled stdio entry, duplicate registrations, executable and launch arguments. No source checkout required. |
+
+Client checks also support local inventory (omit `-Target`) or strict `-All`.
+Use a target for acceptance because empty inventories are allowed. The client
+check recognizes template commands under alternative names. Custom wrappers
+need manual verification. Use the configured Maya MCP Python for adapter
+checks. Use `-SkipInstalledExtensions` for source or configuration checks
+without importing installed adapters. Check active client overrides and
+perform the two read-only calls in `verify` against the intended scene before
+reporting a connection. Tool counts describe the selected profile. Painter
+exposes eight top-level tools, including access to 79 workflow operations.
+
+Use a comma-separated list of `maya`, `painter`, `toolbag`, `blender`, `zbrush`
+or `photoshop`. Extension IDs `xiaota`, `hairpin` and `openai_gen_maya` each
+include Maya core. Catalog IDs are also accepted. The full metadata and
+release lock are validated in every mode. CI checks all metadata and tests
+without requiring private repositories or a running host.
+
+```powershell
+# JSON with selected repositories, locked commits, setup_requires and verify
+python scripts/validate_catalog.py --target blender,painter --plan
+
+# Preview selected source changes, then prepare only the missing task setup
+.\scripts\bootstrap.ps1 -Target photoshop -DryRun
+.\scripts\bootstrap.ps1 -Target photoshop
+.\scripts\doctor.ps1 -Target photoshop
+```
+
+Bootstrap requires a target or an explicit `-All`. It prepares source checkouts.
+Follow the locked repository instructions for the runtime, host plug-in and
+client entry. Keep generated settings outside version control. Back up
+Painter's installer-generated `mcp.json` outside the checkout and restore the
+tracked template only after verifying the backup and local changes.
+
 ## Codex skills
 
 Reusable public agent guidance is maintained separately in
@@ -22,7 +75,7 @@ this catalog:
 ```powershell
 python "$env:USERPROFILE\.codex\skills\.system\skill-installer\scripts\install-skill-from-github.py" `
   --repo grandakun-dcc/dcc-codex-skills `
-  --ref v1.0.5 `
+  --ref v1.1.0 `
   --path skills/dcc-mcp-connections
 ```
 
@@ -118,7 +171,7 @@ The command copies the bundled add-on without changing client settings.
 Select an explicit `--addons-dir` if several Blender versions are installed.
 Enable MCP for Blender in the target application and start its listener.
 Register the installed `mcp-for-blender` executable once as a stdio server
-and match its host and port to the scene.
+and match its host and port to the add-on preferences.
 
 ## Blender and ZBrush
 
@@ -140,7 +193,7 @@ over stdio.
    ```powershell
    python scripts/bridge_endpoints.py --check
    # Or check as part of workspace installation
-   pwsh -File scripts/bootstrap.ps1 -CheckBridgePorts
+   pwsh -File scripts/bootstrap.ps1 -Target blender,zbrush -CheckBridgePorts
    ```
 
 2. Follow the [ZBrush v0.2.0 instructions](https://github.com/grandakun-dcc/zbrush-mcp/tree/v0.2.0).
@@ -152,14 +205,14 @@ over stdio.
    environment and `ZBRUSH_BRIDGE_PORT` in the MCP client to `9877`.
    The packaged defaults need no environment variables.
 3. In Blender set **Bind Address** to `127.0.0.1` with remote access off.
-   Check the scene's MCP panel **Port** and the client arguments. Older
+   Check the add-on preferences and client arguments. Older
    scenes may still select 9877. Restart the listeners and reload the client.
 4. Verify listener owners, then check `get_addon_status` and `get_scene_info`
    against the expected Blender scene. Run `zbrush-mcp doctor --port 9877`
    for reachability. Verify the PID and endpoint via `zbrush_session`
    and the model via `zbrush_scene`. Stop on any identity mismatch.
 5. To roll back, restore the previous server, matching plug-in, both client
-   configurations and the previous Blender scene port together.
+   configurations and the previous Blender port together.
 
 ### Port checks and overrides
 
@@ -171,29 +224,29 @@ application use `--app blender` or `--app zbrush` with the Python command.
 If a port is occupied, identify the owner. Use `--zbrush-port <port>` to
 plan a free alternative for ZBrush. Apply `plugin_env` before launching
 ZBrush and `env` to its MCP server. Use `--blender-port <port>` for a
-verified custom Blender setup, matching the scene and the server's `args`.
+verified custom Blender setup, matching the add-on preferences and the server's `args`.
 Never use the same port for both, terminate another process or enable remote
 access to bypass a collision.
 
 ## Maya extension workspace
 
-`dcc_maya` is the only MCP server that agents configure. Installed Adapter
+Register a single Maya MCP server for all selected Maya tools. Installed Adapter
 packages register through `grandakun.maya_mcp.extensions` and are enabled on the
 next server start unless their extension ID is listed in
 `DCC_MAYA_DISABLED_EXTENSIONS`.
 
 ```powershell
+# Set $mayaPython to the existing Maya MCP Python with PyYAML.
 # Show clone/fetch/checkout actions without changing the workspace.
-pwsh -File scripts/bootstrap.ps1 -DryRun
+pwsh -File scripts/bootstrap.ps1 -Target xiaota -DryRun
 
-# Optionally install maya-mcp plus all three Adapters into an explicit Python.
-pwsh -File scripts/bootstrap.ps1 `
-  -Python <maya-mcp-python.exe> `
+# Install Maya core and only the selected adapter in the Maya MCP Python.
+pwsh -File scripts/bootstrap.ps1 -Target xiaota `
+  -Python $mayaPython `
   -InstallExtensions
 
-# Check repositories, locked versions/SHA256, installed packages and Entry Points.
-pwsh -File scripts/doctor.ps1 `
-  -Python <maya-mcp-python.exe>
+# Check the selected repositories, installed package and Entry Point.
+pwsh -File scripts/doctor.ps1 -Target xiaota -Python $mayaPython
 ```
 
 For a Windows Codex client, configure the installed Python with UTF-8 output:

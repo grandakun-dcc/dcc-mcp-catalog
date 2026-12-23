@@ -12,6 +12,9 @@ from validate_catalog import (
     inspect_installed_extensions,
     load_catalog,
     validate_catalog,
+    validate_workspace,
+    select_catalog,
+    main,
 )
 
 
@@ -22,6 +25,9 @@ def valid_catalog():
         "servers": [
             {
                 "id": "dcc_maya",
+                "client": "maya",
+                "setup_requires": ["python", "git"],
+                "verify": ["health.check", "scene.info"],
                 "repository": "grandakun-dcc/maya-mcp",
                 "visibility": "public",
                 "kind": "fork",
@@ -31,6 +37,9 @@ def valid_catalog():
             },
             {
                 "id": "dcc_zbrush",
+                "client": "zbrush",
+                "setup_requires": ["python", "git"],
+                "verify": ["zbrush_session", "zbrush_scene"],
                 "repository": "grandakun-dcc/zbrush-mcp",
                 "visibility": "public",
                 "kind": "owned",
@@ -304,3 +313,69 @@ def test_installed_extensions_check_package_entry_point_version_and_tools(valid_
     )
     assert "xiaota: installed version 5.0.0, expected 5.1.0" in errors
     assert "xiaota: disabled by DCC_MAYA_DISABLED_EXTENSIONS" in errors
+
+
+def test_task_metadata_and_adapter_selection():
+    data = load_catalog(Path(__file__).resolve().parents[1] / "catalog/servers.yaml")
+    maya = select_catalog(data, "maya")
+    assert combined_tool_count(maya, "dcc_maya") == 71
+    assert validate_workspace(maya, {}, Path(".")) == []
+    subset = select_catalog(data, "xiaota, maya_xiaota,toolbag")
+    assert [item["client"] for item in subset["servers"]] == ["maya", "toolbag"]
+    assert combined_tool_count(subset, "dcc_maya") == 96
+    assert combined_tool_count(data, "dcc_maya") == 106
+    painter, = select_catalog(data, "painter")["servers"]
+    assert painter["tools"] == 8 and painter["operations"]["workflow"] == 79
+    assert "node" not in painter["setup_requires"]
+    assert painter["verify"] == ["painter_status", "painter_observe"]
+    for bad in ("", "legacy_xiaota", "maya,", "unknown"):
+        with pytest.raises(CatalogError, match="unknown or empty"):
+            select_catalog(data, bad)
+
+
+def test_invalid_readiness_metadata_fails_validation(valid_catalog):
+    valid_catalog["servers"][0]["verify"] = ["status", "status"]
+    with pytest.raises(CatalogError, match="two distinct"):
+        validate_catalog(valid_catalog)
+
+
+def test_client_config_respects_disabled_adapters_and_aliases(tmp_path, monkeypatch, capsys):
+    import sys
+
+    root = Path(__file__).resolve().parents[1]
+    monkeypatch.chdir(root)
+    config = tmp_path / "client.toml"
+    config.write_text(
+        "[mcp_servers.maya]\n"
+        f"command = '{sys.executable}'\nargs = ['-m','maya_mcp.server']\n"
+        "env = {DCC_MAYA_DISABLED_EXTENSIONS='hairpin', OTHER='hidden-value'}\n"
+        "[mcp_servers.dcc_maya]\nenabled = false\n"
+        "[mcp_servers.painter]\ncommand = 'missing-command'\n", encoding="utf-8")
+    args = ["--client-config", str(config), "--check-installed"]
+    assert main(args + ["--target", "maya"]) == 0
+    assert main(args + ["--target", "hairpin"]) == 1
+    assert main(args + ["--target", "painter"]) == 1
+    out, err = capsys.readouterr()
+    assert "hairpin: disabled" in err
+    assert "hidden-value" not in err + out
+    config.write_text(config.read_text(encoding="utf-8").split("[mcp_servers.painter]")[0],
+                      encoding="utf-8")
+    assert main(args + ["--installed-only"]) == 0
+    assert "SKIP\thairpin disabled" in capsys.readouterr().out
+
+
+def test_inventory_and_plan_for_a_photoshop_only_workspace(tmp_path, monkeypatch, capsys):
+    import json
+
+    monkeypatch.chdir(Path(__file__).resolve().parents[1])
+    (tmp_path / "photoshop-mcp-imt").mkdir()
+    (tmp_path / "dcc-mcp-photoshop").mkdir()  # rollback copy
+    args = ["--installed-only", "--workspace-root", str(tmp_path), "--plan"]
+    assert main(args) == 0
+    item, = json.loads(capsys.readouterr().out)
+    assert item["client"] == "photoshop"
+    assert item["setup_requires"] == ["node", "npm", "git"]
+    assert item["verify"] == ["ps_get_state", "ps_get_layers"]
+    assert len(item["commit"]) == 40
+    assert main(["--target", "photoshop", "--plan"]) == 0
+    assert json.loads(capsys.readouterr().out) == [item]
